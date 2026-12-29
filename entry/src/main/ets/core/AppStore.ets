@@ -32,6 +32,7 @@ export class AppStore {
   pinnedCores: number = 0;
   /** Bumped whenever `models` is replaced, so views can subscribe. */
   modelsVersion: number = 0;
+  private refreshId: number = 0;
   /**
    * Whether the user has accepted the privacy policy.
    *
@@ -181,7 +182,13 @@ export class AppStore {
 
   // ------------------------------------------------------------------ models
   async refreshModels(): Promise<void> {
-    this.models = await this.repo.list();
+    const requestId: number = ++this.refreshId;
+    const models: ModelEntry[] = await this.repo.list();
+    // An import or deletion may have started a newer scan while we waited.
+    if (requestId !== this.refreshId) {
+      return;
+    }
+    this.models = models;
     this.modelsVersion++;
     if (this.currentModelId.length > 0) {
       const still = this.models.find((m: ModelEntry) => m.id === this.currentModelId);

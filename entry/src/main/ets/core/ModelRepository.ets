@@ -40,11 +40,13 @@ export class ModelRepository {
   }
 
   async list(): Promise<ModelEntry[]> {
-    this.ensureRoot();
+    if (!(await fs.access(this.root))) {
+      this.ensureRoot();
+    }
     const out: ModelEntry[] = [];
     let names: string[] = [];
     try {
-      names = fs.listFileSync(this.root);
+      names = await fs.listFile(this.root);
     } catch (e) {
       Log.warn(`list models failed: ${describeError(e)}`);
       return out;
@@ -57,12 +59,12 @@ export class ModelRepository {
       const dirPath = `${this.root}/${name}`;
       const metaPath = `${dirPath}/${META_FILE}`;
       const filePath = `${dirPath}/${MODEL_FILE}`;
-      if (!fs.accessSync(metaPath) || !fs.accessSync(filePath)) {
-        continue;
-      }
       try {
-        const meta = JSON.parse(fs.readTextSync(metaPath)) as ModelMeta;
-        const st = fs.statSync(filePath);
+        if (!(await fs.access(metaPath)) || !(await fs.access(filePath))) {
+          continue;
+        }
+        const meta = JSON.parse(await fs.readText(metaPath)) as ModelMeta;
+        const st: fs.Stat = await fs.stat(filePath);
         const entry: ModelEntry = {
           id: meta.id,
           displayName: meta.displayName,
